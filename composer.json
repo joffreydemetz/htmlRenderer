@@ -1,13 +1,13 @@
 {
     "name": "jdz/htmlrenderer",
     "type": "library",
-    "description": "HTML Renderer",
+    "description": "Data-driven HTML element builders (buttons, spans, pagers, ordered element collections) whose toData() feeds a template engine",
     "keywords": [
         "JDZ",
         "utilities",
         "html",
-        "twig",
-        "template"
+        "template",
+        "pager"
     ],
     "homepage": "https://jdz.joffreydemetz.com/htmlrenderer",
     "license": "MIT",

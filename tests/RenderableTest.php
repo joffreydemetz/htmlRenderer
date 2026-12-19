@@ -144,4 +144,30 @@ class RenderableTest extends TestCase
 
         $this->assertEmpty($data['attrs']);
     }
+
+    public function testAddStylesIgnoresExtraSpaces(): void
+    {
+        $span = new Span('x');
+        $span->addStyles(" a  b\tc ");
+
+        $this->assertSame('a b c', $span->toData()['attrs']['class']);
+    }
+
+    public function testClassNamesAreComparedAsStrings(): void
+    {
+        $span = new Span('x');
+        $span->addStyle('1')->addStyle('01');
+        $this->assertSame('1 01', $span->toData()['attrs']['class']);
+
+        $span->removeStyle('01');
+        $this->assertSame('1', $span->toData()['attrs']['class']);
+    }
+
+    public function testARenderableWithoutRendererSaysSo(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('$renderer');
+
+        (new class extends \JDZ\Renderer\Renderable {})->toData();
+    }
 }

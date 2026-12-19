@@ -10,17 +10,25 @@
 namespace JDZ\Renderer;
 
 /**
+ * Implements NameableInterface.
+ *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
 trait NamedElementTrait
 {
   protected string $name = '';
 
+  /**
+   * {@inheritDoc}
+   */
   public function getName(): string
   {
     return $this->name;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function setName(string $name): static
   {
     $this->name = $name;

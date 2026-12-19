@@ -2,6 +2,7 @@
 
 namespace JDZ\Renderer\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use JDZ\Renderer\Button;
 use JDZ\Renderer\ElementsTrait;
@@ -140,5 +141,75 @@ class ElementsTraitTest extends TestCase
         $this->assertEquals(1, $container->getElement('b')->getPosition());
         $this->assertEquals(2, $container->getElement('a')->getPosition());
         $this->assertEquals(3, $container->getElement('c')->getPosition());
+    }
+
+    private function abc(string ...$names): object
+    {
+        $container = new class implements ElementableInterface {
+            use ElementsTrait;
+
+            public function rendered(): array
+            {
+                return array_map(fn(array $data) => $data['name'], $this->renderElements());
+            }
+        };
+        foreach ($names ?: ['a', 'b', 'c'] as $name) {
+            $container->addElement(new Button($name));
+        }
+
+        return $container;
+    }
+
+    /**
+     * Before 1.1.0, moving before an anchor further down, past the end, or after an anchor
+     * further up left the moved element on a taken position (renderElements() then dropped
+     * one of the two) or did nothing.
+     */
+    public static function moves(): array
+    {
+        return [
+            'before, anchor further down' => [fn($c) => $c->setElementPositionBefore('a', 'c'), ['b', 'a', 'c']],
+            'before, anchor further up' => [fn($c) => $c->setElementPositionBefore('c', 'b'), ['a', 'c', 'b']],
+            'after, anchor further down' => [fn($c) => $c->setElementPositionAfter('a', 'b'), ['b', 'a', 'c']],
+            'after, anchor further up' => [fn($c) => $c->setElementPositionAfter('c', 'a'), ['a', 'c', 'b']],
+            'a position past the end is the end' => [fn($c) => $c->setElementPosition('a', 5), ['b', 'c', 'a']],
+            'position 1' => [fn($c) => $c->setElementPosition('b', 1), ['b', 'a', 'c']],
+            'after position 3' => [fn($c) => $c->setElementPosition('b', 3, 'after'), ['a', 'c', 'b']],
+            'first' => [fn($c) => $c->setElementPosition('c', 'first'), ['c', 'a', 'b']],
+            'last' => [fn($c) => $c->setElementPosition('a', 'last'), ['b', 'c', 'a']],
+            'before itself' => [fn($c) => $c->setElementPositionBefore('b', 'b'), ['a', 'b', 'c']],
+        ];
+    }
+
+    #[DataProvider('moves')]
+    public function testAMoveKeepsEveryElementAndPutsItWhereAsked(\Closure $move, array $order): void
+    {
+        $container = $this->abc();
+        $move($container);
+
+        $this->assertSame($order, $container->rendered());
+        $positions = array_map(fn($name) => $container->getElement($name)->getPosition(), $order);
+        $this->assertSame([1, 2, 3], $positions);
+    }
+
+    public function testTheReadmeSequenceKeepsTheThreeButtons(): void
+    {
+        $toolbar = $this->abc('save', 'cancel', 'delete');
+
+        $toolbar->setElementPosition('delete', 'first');
+        $toolbar->setElementPositionAfter('cancel', 'delete');
+        $toolbar->setElementPositionBefore('save', 'cancel');
+
+        $this->assertSame(['delete', 'save', 'cancel'], $toolbar->rendered());
+    }
+
+    public function testAMoveAfterARemovalUsesTheDisplayedOrder(): void
+    {
+        $container = $this->abc('a', 'b', 'c', 'd');
+        $container->removeElement('b');
+
+        $container->setElementPositionBefore('d', 'c');
+
+        $this->assertSame(['a', 'd', 'c'], $container->rendered());
     }
 }

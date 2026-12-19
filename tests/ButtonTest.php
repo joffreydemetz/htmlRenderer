@@ -155,4 +155,16 @@ class ButtonTest extends TestCase
 
         $this->assertSame($rendered, $data['attrs']['target']);
     }
+
+    /**
+     * Before 1.1.0 rendering a "button" tag erased the href: switching back to "a" lost the URL.
+     */
+    public function testRenderingAButtonTagKeepsTheHref(): void
+    {
+        $btn = new Button('go', 'button', 'https://example.com/x');
+        $btn->toData();
+        $btn->setTag('a');
+
+        $this->assertSame('https://example.com/x', $btn->toData()['attrs']['href']);
+    }
 }

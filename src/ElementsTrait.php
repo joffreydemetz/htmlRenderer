@@ -12,6 +12,8 @@ namespace JDZ\Renderer;
 use JDZ\Renderer\Element;
 
 /**
+ * Implements ElementableInterface: a container of named elements, rendered in position order.
+ *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
 trait ElementsTrait
@@ -19,11 +21,17 @@ trait ElementsTrait
   protected array $elements = [];
   protected int $currentPosition = 0;
 
+  /**
+   * {@inheritDoc}
+   */
   public function getElements(): array
   {
     return $this->elements;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function getElement(string $name): Element
   {
     if (false === $this->hasElement($name)) {
@@ -32,17 +40,26 @@ trait ElementsTrait
     return $this->elements[$name];
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function hasElement(string $name): bool
   {
     return isset($this->elements[$name]);
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function removeElement(string $name): static
   {
     unset($this->elements[$name]);
     return $this;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function addElement(Element $element): Element
   {
     $name = $element->getName();
@@ -58,62 +75,61 @@ trait ElementsTrait
     return $this->elements[$name];
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function setElementPosition(string $positionElementName, int|string $position, string $direction = 'before'): static
   {
-    $positionKeys = [];
-    foreach ($this->elements as $element) {
-      $positionKeys[$element->getPosition()] = $element->getName();
-    }
-    ksort($positionKeys);
+    $moved = $this->getElement($positionElementName);
+
+    // the displayed order (as renderElements()): by position, the unpositioned ones last
+    $others = array_values(array_filter($this->elements, fn(Element $element) => $element !== $moved));
+    usort($others, fn(Element $a, Element $b) => [0 === $a->getPosition(), $a->getPosition()] <=> [0 === $b->getPosition(), $b->getPosition()]);
 
     if ('first' === $position) {
-      $position = 1;
-      $direction = 'before';
+      $index = 0;
     } elseif ('last' === $position) {
-      $position = count($this->elements);
-      $direction = 'after';
+      $index = count($others);
     } else {
+      // before position N: after every element placed before N; after N: after every
+      // element placed at N or before. Past the end is the end, before 1 is the start.
       $position = (int)$position;
+      $index = count(array_filter(
+        $others,
+        fn(Element $element) => 0 !== $element->getPosition()
+          && ('after' === $direction ? $element->getPosition() <= $position : $element->getPosition() < $position)
+      ));
     }
 
-    $positionElement = $this->getElement($positionElementName);
+    array_splice($others, $index, 0, [$moved]);
 
     $this->currentPosition = 0;
-
-    foreach ($positionKeys as $name) {
-      $element = $this->getElement($name);
-
-      if ($name === $positionElement->getName()) {
-        // ignore Element being positionned
-        continue;
-      }
-
-      // position Element before
-      if ('before' === $direction && $this->currentPosition + 1 === $position) {
-        $positionElement->setPosition(++$this->currentPosition);
-      }
-
+    foreach ($others as $element) {
       $element->setPosition(++$this->currentPosition);
-
-      // position Element after
-      if ('after' === $direction && $this->currentPosition + 1 === $position) {
-        $positionElement->setPosition(++$this->currentPosition);
-      }
     }
 
     return $this;
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function setElementPositionAfter(string $positionElementName, string $offsetElementName): static
   {
     return $this->setElementPosition($positionElementName, $this->getElement($offsetElementName)->getPosition(), 'after');
   }
 
+  /**
+   * {@inheritDoc}
+   */
   public function setElementPositionBefore(string $positionElementName, string $offsetElementName): static
   {
     return $this->setElementPosition($positionElementName, $this->getElement($offsetElementName)->getPosition(), 'before');
   }
 
+  /**
+   * The elements' data in display order: by position, the unpositioned ones last.
+   */
   protected function renderElements(): array
   {
     $elements = [];

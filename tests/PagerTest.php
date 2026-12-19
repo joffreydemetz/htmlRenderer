@@ -202,4 +202,27 @@ class PagerTest extends TestCase
         $this->assertCount(7, $data['pages']);
         $this->assertStringContainsString('active', $data['pages'][$active]['attrs']['class'] ?? '');
     }
+
+    /**
+     * Before 1.1.0 toData() marked the pages it rendered: a second call gave prev and next the
+     * "active" class.
+     */
+    public function testToDataTwiceGivesTheSameData(): void
+    {
+        $pager = (new Pager())->load(5, 2);
+
+        $this->assertSame($pager->toData(), $pager->toData());
+    }
+
+    public function testASecondLoadStartsAFreshList(): void
+    {
+        $pager = (new Pager())->load(5, 2);
+        $pager->load(3, 1);
+
+        $pages = $pager->toData()['pages'];
+        $active = array_filter($pages, fn(array $p) => str_contains($p['attrs']['class'] ?? '', 'active'));
+
+        $this->assertCount(5, $pages, 'prev, 3 pages, next');
+        $this->assertSame(['1'], array_values(array_map(fn(array $p) => $p['text'], $active)));
+    }
 }

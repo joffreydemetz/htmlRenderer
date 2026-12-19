@@ -25,8 +25,7 @@ echo PHP_EOL . "=== Button (submit) ===" . PHP_EOL;
 $submit = new Button('submit', 'button');
 $submit->setText('Submit')
     ->addStyle('btn')
-    ->addStyle('btn-success')
-    ->setWidth(200);
+    ->addStyle('btn-success');
 
 print_r($submit->toData());
 

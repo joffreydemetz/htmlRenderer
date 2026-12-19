@@ -13,9 +13,10 @@ use JDZ\Renderer\PagerPage;
 use JDZ\Renderer\Renderable;
 
 /**
+ * A list of page links, with previous / next around them and the far pages folded into
+ * "..." when there are more than maxPageNum.
+ *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
- * $pager->setPrevText( $this->language->_('PREV') );
- * $pager->setNextText( $this->language->_('NEXT') );
  */
 class Pager extends Renderable
 {
@@ -30,47 +31,71 @@ class Pager extends Renderable
   private string $nextText = 'Next';
   private array $pages = [];
 
+  /**
+   * @param int $maxPageNum how many pages around the current one stay shown when the list
+   *                        is longer than that; the others fold into "..."
+   */
   public function __construct(int $maxPageNum = 10)
   {
     $this->maxPageNum = $maxPageNum;
   }
 
+  /**
+   * The previous link's text (default «); rendered as given.
+   */
   public function setPrevSymbol(string $prevSymbol): static
   {
     $this->prevSymbol = $prevSymbol;
     return $this;
   }
 
+  /**
+   * The next link's text (default »); rendered as given.
+   */
   public function setNextSymbol(string $nextSymbol): static
   {
     $this->nextSymbol = $nextSymbol;
     return $this;
   }
 
+  /**
+   * The previous link's tooltip (default "Previous").
+   */
   public function setPrevText(string $prevText): static
   {
     $this->prevText = $prevText;
     return $this;
   }
 
+  /**
+   * The next link's tooltip (default "Next").
+   */
   public function setNextText(string $nextText): static
   {
     $this->nextText = $nextText;
     return $this;
   }
 
+  /**
+   * Builds the pages 1 to $nbPages, $page being the current one (clamped to the list).
+   * Loading again replaces the list.
+   *
+   * @param string $baseUrl the list's URL: each page links to it with ?page=N (&page=N when it
+   *                        has a query already); without it, each page gets data-page="N"
+   */
   public function load(int $nbPages, int $page, string $baseUrl = ''): static
   {
     // a page outside the list is its nearest end (one beyond the last made toData() throw)
     $this->currentPageNum = max(1, min($page, max(1, $nbPages)));
     $this->baseUrl = $baseUrl;
+    // a pager loaded twice shows the second list only
+    $this->pages = [];
+    for ($i = 1; $i <= $nbPages; $i++) {
+      $this->pages[$i] = new PagerPage((string)$i);
+    }
 
-    for ($i = 0; $i < $nbPages; $i++) {
-      $pagerPage = $this->addPage($i + 1);
-
-      if ($this->currentPageNum === $pagerPage->getPage()) {
-        $pagerPage->withActive();
-      }
+    if (isset($this->pages[$this->currentPageNum])) {
+      $this->pages[$this->currentPageNum]->withActive();
     }
 
     if ($nbPages > $this->maxPageNum + 1) {
@@ -114,6 +139,11 @@ class Pager extends Renderable
     return $this;
   }
 
+  /**
+   * One page of the list.
+   *
+   * @throws \RuntimeException when the page is not in the list
+   */
   public function getPage(int $page): PagerPage
   {
     if (!isset($this->pages[$page])) {
@@ -123,6 +153,9 @@ class Pager extends Renderable
     return $this->pages[$page];
   }
 
+  /**
+   * Adds a page to the list (or returns the one already there).
+   */
   public function addPage(int $page): PagerPage
   {
     if (!isset($this->pages[$page])) {
@@ -132,12 +165,21 @@ class Pager extends Renderable
     return $this->getPage($page);
   }
 
+  /**
+   * Removes a page from the list.
+   */
   public function removePage(int $page): static
   {
     unset($this->pages[$page]);
     return $this;
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * Adds `pages`: previous, the pages, next; empty with fewer than two pages. Each call gives
+   * the same data: the pages are rendered from copies.
+   */
   public function toData(): array
   {
     $data = parent::toData();
@@ -147,6 +189,9 @@ class Pager extends Renderable
     return $data;
   }
 
+  /**
+   * The pages' data: previous, the pages, next.
+   */
   protected function renderPages(): array
   {
     $pages = [];
@@ -156,10 +201,11 @@ class Pager extends Renderable
     }
 
     if (count($this->pages) > 1) {
-      $current = $this->getPage($this->currentPageNum);
+      // render copies: the pages stay as loaded, so toData() gives the same data every time
+      $current = clone $this->getPage($this->currentPageNum);
 
       ksort($this->pages);
-      $_pages = array_values($this->pages);
+      $_pages = array_map(fn(PagerPage $page) => clone $page, array_values($this->pages));
 
       $previous = clone $current;
       $previous->withActive(false);

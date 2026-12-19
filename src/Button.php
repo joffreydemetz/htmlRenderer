@@ -12,7 +12,8 @@ namespace JDZ\Renderer;
 use JDZ\Renderer\Element;
 
 /**
- * Button
+ * A link (<a>) or a <button>: renderer `button`, with `name`, `tag`, `text` and
+ * `attrs` (href and target for a link, title and the tooltip data-* for a tip).
  *
  * @author Joffrey Demetz <joffrey.demetz@gmail.com>
  */
@@ -28,6 +29,12 @@ class Button extends Element
   protected string $icon = '';
   protected int $width = 0;
 
+  /**
+   * @param string      $name   the button's name, required
+   * @param string      $tag    'a' or 'button'
+   * @param string|null $href   the link's URL; none or '#' gives '#'
+   * @param string|null $target the link's target, with or without its underscore ('blank', '_blank')
+   */
   public function __construct(string $name, string $tag = 'a', ?string $href = null, ?string $target = null)
   {
     $this->name = $name;
@@ -36,48 +43,78 @@ class Button extends Element
     $this->href = $href;
   }
 
+  /**
+   * 'a' or 'button', checked when rendered.
+   */
   public function setTag(string $tag): static
   {
     $this->tag = $tag;
     return $this;
   }
 
+  /**
+   * The link's URL; rendered for an 'a' tag only, kept for a 'button'.
+   */
   public function setHref(string $href): static
   {
     $this->href = $href;
     return $this;
   }
 
+  /**
+   * The link's target, with or without its underscore.
+   */
   public function setTarget(string $target): static
   {
     $this->target = $target;
     return $this;
   }
 
+  /**
+   * A tooltip: rendered as title, with data-toggle="tooltip" and data-placement="bottom".
+   */
   public function setTip(string $tip): static
   {
     $this->tip = $tip;
     return $this;
   }
 
+  /**
+   * @deprecated since 1.1.0, removed in 2.0.0: set the width with a CSS class (it renders an
+   *             inline style attribute)
+   */
   public function setWidth(int $width): static
   {
     $this->width = $width;
     return $this;
   }
 
+  /**
+   * CSS classes of an icon, rendered as an empty <span> before the text.
+   */
   public function setIcon(string $icon): static
   {
     $this->icon = $icon;
     return $this;
   }
 
+  /**
+   * The button's text. It is not escaped: `text` holds HTML when an icon is set, so the
+   * template prints it raw (2.0.0 separates the two, see UPGRADE.md).
+   */
   public function setText(string $text): static
   {
     $this->text = $text;
     return $this;
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * Adds `name`, `tag` and `text`.
+   *
+   * @throws \Exception when the name is empty or the tag is neither 'a' nor 'button'
+   */
   public function toData(): array
   {
     $this->validate();
@@ -96,6 +133,11 @@ class Button extends Element
     return $data;
   }
 
+  /**
+   * Checks the name and the tag, and gives a link without URL the href '#'.
+   *
+   * @throws \Exception when the name is empty or the tag is neither 'a' nor 'button'
+   */
   protected function validate(): void
   {
     if ('' === $this->name) {
@@ -117,6 +159,11 @@ class Button extends Element
     }
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * Adds style (setWidth()), href and target for a link, title for a tip.
+   */
   protected function renderAttrs(): array
   {
     $attrs = parent::renderAttrs();
@@ -132,8 +179,6 @@ class Button extends Element
         // one underscore, given or not ('_blank' rendered "__blank")
         $attrs['target'] = '_' . ltrim($this->target, '_');
       }
-    } else {
-      $this->href = '';
     }
 
     if ('' !== $this->tip) {
